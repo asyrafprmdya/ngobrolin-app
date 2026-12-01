@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#2B2B30"/>
+  <circle cx="64" cy="60" r="34" fill="#F0B232"/>
+  <circle cx="52" cy="54" r="4" fill="#111214"/>
+  <circle cx="76" cy="52" r="4" fill="#111214"/>
+  <path d="M52 72 L74 68" stroke="#111214" stroke-width="5" stroke-linecap="round"/>
+  <text x="98" y="40" font-family="sans-serif" font-size="24" font-weight="700" fill="#F2F3F5">?</text>
+  <text x="64" y="114" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#F2F3F5">MIKIR...</text>
+</svg>

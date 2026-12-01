@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#2B2B30"/>
+  <circle cx="64" cy="60" r="36" fill="#F0B232"/>
+  <circle cx="51" cy="54" r="5" fill="#111214"/>
+  <circle cx="77" cy="54" r="5" fill="#111214"/>
+  <path d="M48 70 C54 80 74 80 80 70" stroke="#111214" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M98 34 L110 22 M104 46 L116 42" stroke="#4F5BD5" stroke-width="5" stroke-linecap="round"/>
+  <text x="64" y="114" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#F2F3F5">HALO!</text>
+</svg>

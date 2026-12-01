@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#2B2B30"/>
+  <path d="M64 92 L34 62 C24 52 24 36 36 28 C46 22 58 26 64 36 C70 26 82 22 92 28 C104 36 104 52 94 62 Z" fill="#F23F43"/>
+  <text x="64" y="114" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#F2F3F5">MAKASIH</text>
+</svg>

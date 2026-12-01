@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#2B2B30"/>
+  <path d="M64 20 C76 38 92 48 92 68 C92 84 80 94 64 94 C48 94 36 84 36 68 C36 52 48 44 52 34 C54 44 60 44 64 20 Z" fill="#F23F43"/>
+  <path d="M64 46 C72 58 78 64 78 74 C78 82 72 88 64 88 C56 88 50 82 50 74 C50 64 58 58 64 46 Z" fill="#F0B232"/>
+  <text x="64" y="114" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#F2F3F5">GAS TERUS</text>
+</svg>

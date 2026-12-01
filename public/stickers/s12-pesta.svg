@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#2B2B30"/>
+  <polygon points="34,90 54,36 86,68" fill="#4F5BD5"/>
+  <circle cx="80" cy="34" r="6" fill="#F0B232"/>
+  <circle cx="96" cy="48" r="5" fill="#23A55A"/>
+  <circle cx="68" cy="24" r="5" fill="#F23F43"/>
+  <rect x="86" y="64" width="12" height="6" rx="2" fill="#F0B232"/>
+  <text x="64" y="114" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#F2F3F5">SELAMAT!</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="24" fill="#2B2B30"/>
+  <circle cx="64" cy="60" r="36" fill="#23A55A"/>
+  <path d="M46 56 Q52 48 58 56" stroke="#111214" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M70 56 Q76 48 82 56" stroke="#111214" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M50 70 Q64 82 78 70" stroke="#111214" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <text x="64" y="114" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#F2F3F5">AMAN</text>
+</svg>
