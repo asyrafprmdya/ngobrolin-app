@@ -1,4 +1,4 @@
 import type { ChatService } from "./contract";
-import { MockChatService } from "./mock";
+import { ApiChatService } from "./api";
 
-export const chatService: ChatService = new MockChatService();
+export const chatService: ChatService = new ApiChatService();

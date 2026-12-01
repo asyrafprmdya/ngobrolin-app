@@ -1,8 +1,4 @@
 {
   "/login/page": "app/login/page.js",
-  "/register/page": "app/register/page.js",
-  "/page": "app/page.js",
-  "/app/friends/page": "app/app/friends/page.js",
-  "/app/chat/[id]/page": "app/app/chat/[id]/page.js",
   "/app/page": "app/app/page.js"
 }
