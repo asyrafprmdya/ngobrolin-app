@@ -46,7 +46,7 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-ui border border-white/10 bg-canvas shadow-2xl`}
+        className={`animate-modal-pop w-full ${maxWidthClass} rounded-ui border border-white/10 bg-canvas shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">

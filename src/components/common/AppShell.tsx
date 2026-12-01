@@ -7,6 +7,7 @@ import { MessageCircle, Plus, Settings } from "lucide-react";
 import { useChat } from "@/context/ChatContext";
 import { getInitials } from "@/lib/validation";
 import { GroupForm } from "./GroupForm";
+import { IncomingMessageToast } from "./IncomingMessageToast";
 import { Sidebar } from "./Sidebar";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -124,6 +125,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {children}
       </main>
+
+      <IncomingMessageToast />
 
       <GroupForm
         open={groupModalOpen}

@@ -20,6 +20,9 @@ import type {
   User,
 } from "@/services/contract";
 
+type TimerHandle = ReturnType<typeof setTimeout>;
+type TimerMap = Map<string, TimerHandle>;
+
 export type LocalMessageStatus = "sending" | "sent" | "failed";
 
 export type UIMessage = Message & {
@@ -27,6 +30,16 @@ export type UIMessage = Message & {
   errorMessage?: string;
   retryPayload?: NewMessage;
   localPreviewUrl?: string | null;
+};
+
+export type IncomingToast = {
+  id: string;
+  conversationId: string;
+  conversationName: string;
+  isGroup: boolean;
+  senderName: string;
+  senderAvatarUrl: string | null;
+  preview: string;
 };
 
 export type ConversationDraft = {
@@ -115,6 +128,8 @@ export type ChatContextValue = {
   messagesByConv: Record<string, MessageBucket>;
   typingByConv: Record<string, string[]>;
   draftsByConv: Record<string, ConversationDraft>;
+  incomingToasts: IncomingToast[];
+  dismissIncomingToast: (id: string) => void;
   activeConversationId: string | null;
   setActiveConversationId: (id: string | null) => void;
   login: (email: string, password: string) => Promise<User>;
@@ -183,12 +198,19 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [draftsByConv, setDraftsByConv] = useState<
     Record<string, ConversationDraft>
   >({});
+  const [incomingToasts, setIncomingToasts] = useState<IncomingToast[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
   >(null);
 
   const userRef = useRef<User | null>(null);
   userRef.current = user;
+
+  const conversationsRef = useRef<Conversation[]>(conversations);
+  conversationsRef.current = conversations;
+
+  const friendsRef = useRef<User[]>(friends);
+  friendsRef.current = friends;
 
   const activeConvRef = useRef<string | null>(null);
   activeConvRef.current = activeConversationId;
@@ -199,10 +221,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const draftsByConvRef = useRef(draftsByConv);
   draftsByConvRef.current = draftsByConv;
 
-  const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
-    new Map()
-  );
-  
+  const typingTimersRef = useRef<TimerMap>(new Map());
+  const toastTimersRef = useRef<TimerMap>(new Map());
+  const seenMessageIdsRef = useRef<Set<string>>(new Set());
   const inFlightClientIdsRef = useRef<Set<string>>(new Set());
 
   const revokeAllClientUrls = useCallback(() => {
@@ -225,6 +246,22 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     });
     typingTimersRef.current.clear();
+  }, []);
+
+  const clearToastTimers = useCallback(() => {
+    toastTimersRef.current.forEach((timer) => {
+      clearTimeout(timer);
+    });
+    toastTimersRef.current.clear();
+  }, []);
+
+  const dismissIncomingToast = useCallback((id: string) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing) {
+      clearTimeout(existing);
+      toastTimersRef.current.delete(id);
+    }
+    setIncomingToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const refreshConversations = useCallback(async () => {
@@ -288,6 +325,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
       try {
         const res = await chatService.getMessages(conversationId, null);
+        res.items.forEach((item) => {
+          seenMessageIdsRef.current.add(item.id);
+        });
         setMessagesByConv((prev) => {
           const existing = prev[conversationId] ?? EMPTY_BUCKET;
           const pendingOrFailed = existing.items.filter(
@@ -357,6 +397,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           conversationId,
           bucket.nextCursor
         );
+        res.items.forEach((item) => {
+          seenMessageIdsRef.current.add(item.id);
+        });
         setMessagesByConv((prev) => {
           const current = prev[conversationId] ?? EMPTY_BUCKET;
           const existingIds = new Set(current.items.map((m) => m.id));
@@ -480,6 +523,55 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           };
         });
 
+        const isBrandNewIncoming =
+          incoming.senderId !== userRef.current?.id &&
+          !incoming.deletedAt &&
+          !incoming.editedAt &&
+          incoming.reactions.length === 0 &&
+          !seenMessageIdsRef.current.has(incoming.id);
+
+        seenMessageIdsRef.current.add(incoming.id);
+
+        if (isBrandNewIncoming) {
+          const conv = conversationsRef.current.find((c) => c.id === convId);
+          const sender =
+            conv?.members.find((m) => m.id === incoming.senderId) ??
+            friendsRef.current.find((f) => f.id === incoming.senderId);
+          const preview =
+            incoming.kind === "image"
+              ? incoming.text || "Mengirim gambar"
+              : incoming.kind === "sticker"
+                ? "Mengirim stiker"
+                : incoming.text ?? "Pesan baru";
+
+          const toast: IncomingToast = {
+            id: incoming.id,
+            conversationId: convId,
+            conversationName: conv?.name ?? sender?.displayName ?? "Percakapan",
+            isGroup: conv?.type === "group",
+            senderName: sender?.displayName ?? "Pengguna",
+            senderAvatarUrl: sender?.avatarUrl ?? null,
+            preview,
+          };
+
+          setIncomingToasts((prev) => {
+            const filtered = prev.filter((item) => item.id !== toast.id);
+            return [...filtered.slice(-2), toast];
+          });
+
+          const existingToastTimer = toastTimersRef.current.get(toast.id);
+          if (existingToastTimer) {
+            clearTimeout(existingToastTimer);
+          }
+          const toastTimer = setTimeout(() => {
+            toastTimersRef.current.delete(toast.id);
+            setIncomingToasts((prev) =>
+              prev.filter((item) => item.id !== toast.id)
+            );
+          }, 4500);
+          toastTimersRef.current.set(toast.id, toastTimer);
+        }
+
         let urlToRevoke: string | null = null;
         setMessagesByConv((prev) => {
           const bucket = prev[convId];
@@ -516,6 +608,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => {
       unsubscribe();
       clearTypingTimers();
+      clearToastTimers();
     };
   }, [
     user,
@@ -523,14 +616,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     refreshFriends,
     loadMessages,
     clearTypingTimers,
+    clearToastTimers,
   ]);
 
   useEffect(() => {
     return () => {
       clearTypingTimers();
+      clearToastTimers();
       revokeAllClientUrls();
     };
-  }, [clearTypingTimers, revokeAllClientUrls]);
+  }, [clearTypingTimers, clearToastTimers, revokeAllClientUrls]);
 
   const login = useCallback(async (email: string, password: string) => {
     const loggedIn = await chatService.login(email, password);
@@ -550,7 +645,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await chatService.logout();
     clearTypingTimers();
+    clearToastTimers();
     revokeAllClientUrls();
+    seenMessageIdsRef.current.clear();
     inFlightClientIdsRef.current.clear();
     setUser(null);
     setConversations([]);
@@ -559,8 +656,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setMessagesByConv({});
     setTypingByConv({});
     setDraftsByConv({});
+    setIncomingToasts([]);
     setActiveConversationId(null);
-  }, [clearTypingTimers, revokeAllClientUrls]);
+  }, [clearTypingTimers, clearToastTimers, revokeAllClientUrls]);
 
   const updateProfile = useCallback(
     async (input: {
@@ -606,7 +704,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const conv = await chatService.openDm(userId);
     setConversations((prev) => {
       const exists = prev.some((c) => c.id === conv.id);
-      return exists ? prev.map((c) => (c.id === conv.id ? conv : c)) : [conv, ...prev];
+      return exists
+        ? prev.map((c) => (c.id === conv.id ? conv : c))
+        : [conv, ...prev];
     });
     return conv;
   }, []);
@@ -768,6 +868,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
       try {
         const saved = await chatService.sendMessage(input);
+        seenMessageIdsRef.current.add(saved.id);
         let urlToRevoke: string | null = null;
         setMessagesByConv((prev) => {
           const bucket = prev[input.conversationId] ?? {
@@ -869,6 +970,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
       try {
         const saved = await chatService.sendMessage(payload);
+        seenMessageIdsRef.current.add(saved.id);
         let urlToRevoke: string | null = null;
         setMessagesByConv((prev) => {
           const current = prev[conversationId];
@@ -1013,6 +1115,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         messagesByConv,
         typingByConv,
         draftsByConv,
+        incomingToasts,
+        dismissIncomingToast,
         activeConversationId,
         setActiveConversationId,
         login,
