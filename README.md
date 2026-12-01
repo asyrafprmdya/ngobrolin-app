@@ -1,32 +1,82 @@
-# Ngobrol-in (Frontend)
+# Ngobrol-in
 
-Antarmuka aplikasi chat **Ngobrol** berbasis Next.js App Router, TypeScript strict, dan Tailwind CSS.
+Aplikasi chat **Ngobrol** berbasis Next.js App Router, TypeScript strict, dan Tailwind CSS, dengan backend Express + WebSocket yang menyimpan data di memori.
 
-> **Catatan Penting:** Seluruh data pada proyek ini masih menggunakan **data dummy di memori (mock)** tanpa backend, database, atau autentikasi asli. Saat halaman di-refresh, sesi mock akan ter-reset dan pengguna akan diarahkan kembali ke halaman login.
+## Prasyarat
 
-## Fitur yang Tersedia
+- Node.js 18+ (diuji pada Node 24)
+- npm
+- opsional: `cloudflared` untuk uji dari device lain
 
-- **Autentikasi Demo:** Form login, daftar akun baru di memori, pengisian cepat akun demo, dan tombol logout. Jangan masukkan password asli.
-- **Profil & Status:** Ubah nama tampilan, teks status, unggah avatar (JPG, PNG, WebP, GIF maks 5 MB), serta ganti status (`Online`, `Idle`, `Jangan Ganggu`, `Tak Terlihat`).
-- **Teman:** Tab `Online`, `Semua`, dan `Pending`, pencarian teman, tambah teman lewat username, terima/tolak/batalkan permintaan, serta hapus teman dengan konfirmasi.
-- **DM & Grup:** Buka DM dengan teman (setelah unfriend riwayat tetap terbaca, namun composer dan reaction dinonaktifkan). Buat grup baru, ganti nama grup (khusus owner), tambah anggota hingga maksimal 20 orang, keluarkan anggota (khusus owner), dan keluar grup.
-- **Percakapan:** Pesan teks (maks 2.000 karakter), unggah gambar dengan preview dan caption opsional, 12 stiker SVG buatan sendiri, reply, edit pesan sendiri, hapus pesan sendiri, 6 emoji reaction tetap, indikator mengetik, badge pesan belum dibaca, dan pagination pesan lama.
-- **Simulasi Gagal & Retry:** Kirim pesan teks `/gagal` untuk memicu kegagalan pada percobaan pertama lalu berhasil saat tombol **Coba lagi** ditekan.
+## Menjalankan (lokal)
 
-## Akun Demo
+Terminal 1 — backend:
 
-- **Email:** `demo@ngobrol.app`
-- **Password:** `demo1234` (password apa pun yang tidak kosong diterima di mode demo)
+```bash
+cd server
+npm install
+npm start
+```
 
-## Integrasi Backend
+Harus muncul `Ngobrol API & WS aktif di http://0.0.0.0:4000`. Cek dengan `curl.exe http://localhost:4000/health`.
 
-Seluruh komponen UI hanya mengakses data melalui interface `ChatService` pada `src/services/contract.ts` yang diekspor dari `src/services/index.ts`. Untuk menghubungkan ke backend asli, buat implementasi baru dari `ChatService` lalu ganti ekspor di `src/services/index.ts`.
-
-## Menjalankan Proyek
+Terminal 2 — frontend (dari root proyek):
 
 ```bash
 npm install
 npm run dev
-npm run typecheck
-npm run lint
-npm run build
+```
+
+Buka `http://localhost:3000`.
+
+## Akun Demo
+
+- **Email:** `demo@ngobrol.app`
+- **Password:** `demo1234` (password apa pun yang tidak kosong juga diterima)
+- Akun lain: `nadia@ngobrol.app`, `bima@ngobrol.app`, `wahyu@ngobrol.app` (password bebas tidak kosong)
+
+Data disimpan di memori. Setiap backend di-restart, akun/pesan kembali ke data awal.
+
+## Uji dari Device Lain (Cloudflare Tunnel)
+
+1. Jalankan backend dan frontend seperti di atas.
+2. Tunnel frontend: `cloudflared tunnel --url http://localhost:3000` → catat URL-nya.
+3. Tunnel backend: `cloudflared tunnel --url http://localhost:4000` → catat URL-nya.
+4. Isi `.env.local` (ambil URL tunnel backend, ganti `https://` menjadi `wss://`, tambahkan `/ws`):
+
+   ```env
+   NEXT_PUBLIC_API_URL=/api
+   NEXT_PUBLIC_WS_URL=wss://<tunnel-backend>.trycloudflare.com/ws
+   ```
+
+5. Restart `npm run dev` (variabel `NEXT_PUBLIC_*` hanya dibaca saat dev server start).
+6. Buka URL tunnel frontend di laptop dan HP, login dengan akun berbeda, lalu uji kirim pesan dan indikator mengetik.
+
+Catatan: `NEXT_PUBLIC_WS_URL` wajib diisi saat memakai tunnel frontend. Jika kosong, aplikasi hanya bisa real-time saat diakses dari `localhost`.
+
+## Variabel Lingkungan
+
+| Variabel | Default | Keterangan |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | `/api` | Diteruskan ke backend lewat `rewrites()` di `next.config.ts` |
+| `NEXT_PUBLIC_WS_URL` | otomatis | `ws://localhost:4000/ws` untuk lokal; isi `wss://.../ws` untuk tunnel |
+
+## Fitur
+
+- Autentikasi demo (cookie sesi di backend)
+- Profil, teks status, avatar, dan status online/idle/dnd/invisible
+- Teman: tambah lewat username, terima/tolak/batalkan, hapus
+- DM & grup (maksimal 20 anggota), rename/kelola anggota
+- Pesan teks, gambar, stiker, reply, edit, hapus, reaction, unread badge, pagination
+- Real-time via WebSocket: pesan, perubahan percakapan/teman, dan indikator mengetik
+- Simulasi gagal kirim dengan `/gagal` lalu tombol **Coba lagi**
+
+## Skrip
+
+```bash
+npm run dev        # frontend dev server
+npm run build      # build produksi
+npm run start      # jalankan hasil build
+npm run typecheck  # tsc --noEmit
+npm run lint       # eslint
+```
