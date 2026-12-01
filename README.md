@@ -42,7 +42,7 @@ Data disimpan di memori. Setiap backend di-restart, akun/pesan kembali ke data a
 1. Jalankan backend dan frontend seperti di atas.
 2. Tunnel frontend: `cloudflared tunnel --url http://localhost:3000` → catat URL-nya.
 3. Tunnel backend: `cloudflared tunnel --url http://localhost:4000` → catat URL-nya.
-4. Isi `.env.local` (ambil URL tunnel backend, ganti `https://` menjadi `wss://`, tambahkan `/ws`):
+4. Salin `.env.local.example` menjadi `.env.local` (jika belum ada), lalu isi URL tunnel backend. Ambil URL tunnel backend, ganti `https://` menjadi `wss://`, tambahkan `/ws`:
 
    ```env
    NEXT_PUBLIC_API_URL=/api
