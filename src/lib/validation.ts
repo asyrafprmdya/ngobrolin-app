@@ -7,6 +7,17 @@ import {
   type StickerItem,
 } from "./constants";
 
+export type ActiveMentionQuery = {
+  query: string;
+  start: number;
+  end: number;
+};
+
+export type MentionToken =
+  | { type: "text"; value: string }
+  | { type: "everyone"; value: string }
+  | { type: "user"; value: string; user: User };
+
 export function validateImageFile(file: File): string | null {
   const lowerName = file.name.toLowerCase();
   if (lowerName.endsWith(".svg") || file.type === "image/svg+xml") {
@@ -38,6 +49,116 @@ export function validateMessageText(text: string): string | null {
     return `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`;
   }
   return null;
+}
+
+export function findActiveMentionQuery(
+  text: string,
+  cursorPos: number
+): ActiveMentionQuery | null {
+  const safeCursor = Math.max(0, Math.min(text.length, cursorPos));
+  const beforeCursor = text.slice(0, safeCursor);
+  const atIndex = beforeCursor.lastIndexOf("@");
+
+  if (atIndex === -1) {
+    return null;
+  }
+
+  if (atIndex > 0) {
+    const prevChar = beforeCursor[atIndex - 1] ?? "";
+    if (!/\s/.test(prevChar)) {
+      return null;
+    }
+  }
+
+  const query = beforeCursor.slice(atIndex + 1);
+  if (!/^[a-zA-Z0-9_]*$/.test(query)) {
+    return null;
+  }
+
+  return {
+    query,
+    start: atIndex,
+    end: safeCursor,
+  };
+}
+
+export function parseMessageMentions(
+  text: string,
+  members: User[],
+  isGroup: boolean
+): MentionToken[] {
+  if (!isGroup || !text.includes("@")) {
+    return [{ type: "text", value: text }];
+  }
+
+  const memberByUsername = new Map<string, User>();
+  members.forEach((member) => {
+    memberByUsername.set(member.username.toLowerCase(), member);
+  });
+
+  const tokens: MentionToken[] = [];
+  const regex = /@[a-zA-Z0-9_]+/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null = regex.exec(text);
+
+  while (match !== null) {
+    const raw = match[0];
+    const startIndex = match.index;
+    const prevChar = startIndex > 0 ? (text[startIndex - 1] ?? "") : "";
+    const hasValidBoundary =
+      startIndex === 0 || !/[a-zA-Z0-9_.]/.test(prevChar);
+
+    if (hasValidBoundary) {
+      const handle = raw.slice(1).toLowerCase();
+      if (handle === "everyone") {
+        if (startIndex > lastIndex) {
+          tokens.push({
+            type: "text",
+            value: text.slice(lastIndex, startIndex),
+          });
+        }
+        tokens.push({ type: "everyone", value: raw });
+        lastIndex = startIndex + raw.length;
+      } else {
+        const matchedUser = memberByUsername.get(handle);
+        if (matchedUser) {
+          if (startIndex > lastIndex) {
+            tokens.push({
+              type: "text",
+              value: text.slice(lastIndex, startIndex),
+            });
+          }
+          tokens.push({ type: "user", value: raw, user: matchedUser });
+          lastIndex = startIndex + raw.length;
+        }
+      }
+    }
+
+    match = regex.exec(text);
+  }
+
+  if (lastIndex < text.length) {
+    tokens.push({ type: "text", value: text.slice(lastIndex) });
+  }
+
+  return tokens.length > 0 ? tokens : [{ type: "text", value: text }];
+}
+
+export function isMessageMentioningUser(
+  text: string | null,
+  members: User[],
+  currentUserId: string,
+  isGroup: boolean
+): boolean {
+  if (!isGroup || !text) {
+    return false;
+  }
+  const tokens = parseMessageMentions(text, members, true);
+  return tokens.some(
+    (token) =>
+      token.type === "everyone" ||
+      (token.type === "user" && token.user.id === currentUserId)
+  );
 }
 
 export function getStickerById(id: string | null): StickerItem | null {

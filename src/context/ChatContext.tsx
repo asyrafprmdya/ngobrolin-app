@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { parseMessageMentions } from "@/lib/validation";
 import { chatService } from "@/services";
 import type {
   ChatEvent,
@@ -23,6 +24,8 @@ import type {
 type TimerHandle = ReturnType<typeof setTimeout>;
 type TimerMap = Map<string, TimerHandle>;
 
+const PRESENCE_SYNC_INTERVAL_MS = 15_000;
+
 export type LocalMessageStatus = "sending" | "sent" | "failed";
 
 export type UIMessage = Message & {
@@ -32,6 +35,8 @@ export type UIMessage = Message & {
   localPreviewUrl?: string | null;
 };
 
+export type ToastMentionKind = "none" | "user" | "everyone";
+
 export type IncomingToast = {
   id: string;
   conversationId: string;
@@ -40,6 +45,7 @@ export type IncomingToast = {
   senderName: string;
   senderAvatarUrl: string | null;
   preview: string;
+  mentionKind: ToastMentionKind;
 };
 
 export type ConversationDraft = {
@@ -225,6 +231,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const toastTimersRef = useRef<TimerMap>(new Map());
   const seenMessageIdsRef = useRef<Set<string>>(new Set());
   const inFlightClientIdsRef = useRef<Set<string>>(new Set());
+  const presenceSyncInFlightRef = useRef(false);
 
   const revokeAllClientUrls = useCallback(() => {
     Object.values(draftsByConvRef.current).forEach((draft) => {
@@ -301,6 +308,30 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       );
     } finally {
       setFriendsLoading(false);
+    }
+  }, []);
+
+  const silentRefreshPresence = useCallback(async () => {
+    if (!userRef.current || presenceSyncInFlightRef.current) {
+      return;
+    }
+    presenceSyncInFlightRef.current = true;
+    try {
+      const [convList, friendList, requestList] = await Promise.all([
+        chatService.getConversations(),
+        chatService.getFriends(),
+        chatService.getFriendRequests(),
+      ]);
+      if (!userRef.current) {
+        return;
+      }
+      setConversations(convList);
+      setFriends(friendList);
+      setFriendRequests(requestList);
+    } catch {
+      return;
+    } finally {
+      presenceSyncInFlightRef.current = false;
     }
   }, []);
 
@@ -465,13 +496,37 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     if (!user) {
       return;
     }
+
+    const syncIfVisible = () => {
+      if (document.visibilityState === "visible") {
+        void silentRefreshPresence();
+      }
+    };
+
+    const intervalId = setInterval(syncIfVisible, PRESENCE_SYNC_INTERVAL_MS);
+    window.addEventListener("focus", syncIfVisible);
+    window.addEventListener("online", syncIfVisible);
+    document.addEventListener("visibilitychange", syncIfVisible);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener("focus", syncIfVisible);
+      window.removeEventListener("online", syncIfVisible);
+      document.removeEventListener("visibilitychange", syncIfVisible);
+    };
+  }, [user, silentRefreshPresence]);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
     const unsubscribe = chatService.subscribe((event: ChatEvent) => {
       if (event.type === "conversations.changed") {
-        void refreshConversations();
+        void silentRefreshPresence();
         return;
       }
       if (event.type === "friends.changed") {
-        void refreshFriends();
+        void silentRefreshPresence();
         return;
       }
       if (event.type === "typing") {
@@ -544,6 +599,27 @@ export function ChatProvider({ children }: { children: ReactNode }) {
                 ? "Mengirim stiker"
                 : incoming.text ?? "Pesan baru";
 
+          let mentionKind: ToastMentionKind = "none";
+          if (conv?.type === "group" && incoming.text && userRef.current) {
+            const tokens = parseMessageMentions(
+              incoming.text,
+              conv.members,
+              true
+            );
+            const hasDirectMention = tokens.some(
+              (token) =>
+                token.type === "user" && token.user.id === userRef.current?.id
+            );
+            const hasEveryoneMention = tokens.some(
+              (token) => token.type === "everyone"
+            );
+            if (hasDirectMention) {
+              mentionKind = "user";
+            } else if (hasEveryoneMention) {
+              mentionKind = "everyone";
+            }
+          }
+
           const toast: IncomingToast = {
             id: incoming.id,
             conversationId: convId,
@@ -552,6 +628,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             senderName: sender?.displayName ?? "Pengguna",
             senderAvatarUrl: sender?.avatarUrl ?? null,
             preview,
+            mentionKind,
           };
 
           setIncomingToasts((prev) => {
@@ -563,12 +640,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           if (existingToastTimer) {
             clearTimeout(existingToastTimer);
           }
+          const durationMs = mentionKind === "none" ? 4500 : 6500;
           const toastTimer = setTimeout(() => {
             toastTimersRef.current.delete(toast.id);
             setIncomingToasts((prev) =>
               prev.filter((item) => item.id !== toast.id)
             );
-          }, 4500);
+          }, durationMs);
           toastTimersRef.current.set(toast.id, toastTimer);
         }
 
@@ -597,8 +675,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (event.type === "reconnected") {
-        void refreshConversations();
-        void refreshFriends();
+        void silentRefreshPresence();
         if (activeConvRef.current) {
           void loadMessages(activeConvRef.current, true);
         }
@@ -612,8 +689,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
   }, [
     user,
-    refreshConversations,
-    refreshFriends,
+    silentRefreshPresence,
     loadMessages,
     clearTypingTimers,
     clearToastTimers,
