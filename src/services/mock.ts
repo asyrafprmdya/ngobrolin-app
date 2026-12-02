@@ -314,6 +314,37 @@ export class MockChatService implements ChatService {
     this.emit({ type: "friends.changed" });
   }
 
+  async searchUsers(query: string): Promise<User[]> {
+    await delay(250);
+    const me = this.requireCurrentUser();
+    const clean = query.trim().replace(/^@/, "").toLowerCase();
+    if (!clean) {
+      return [];
+    }
+
+    const scoreUser = (user: User): number => {
+      const username = user.username.toLowerCase();
+      const displayName = user.displayName.toLowerCase();
+      if (username === clean) return 0;
+      if (username.startsWith(clean)) return 1;
+      if (username.includes(clean)) return 2;
+      if (displayName.startsWith(clean)) return 3;
+      if (displayName.includes(clean)) return 4;
+      return -1;
+    };
+
+    return this.seed.users
+      .filter((u) => u.id !== me.id)
+      .map((u) => ({ user: u, score: scoreUser(u) }))
+      .filter((entry) => entry.score >= 0)
+      .sort(
+        (a, b) =>
+          a.score - b.score || a.user.username.localeCompare(b.user.username)
+      )
+      .slice(0, 20)
+      .map((entry) => this.sanitizeUser(entry.user, me.id));
+  }
+
   async getFriends(): Promise<User[]> {
     await delay(DELAY_MS);
     const me = this.requireCurrentUser();

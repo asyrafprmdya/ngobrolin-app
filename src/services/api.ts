@@ -171,6 +171,14 @@ export class ApiChatService implements ChatService {
   }
 
   // --- Teman ---
+  searchUsers(query: string): Promise<User[]> {
+    const clean = query.trim().replace(/^@/, "");
+    if (!clean) {
+      return Promise.resolve([]);
+    }
+    return this.request(`/users/search?q=${encodeURIComponent(clean)}`);
+  }
+
   getFriends(): Promise<User[]> {
     return this.request("/friends");
   }

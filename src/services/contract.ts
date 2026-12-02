@@ -66,6 +66,7 @@ export interface ChatService {
   updateProfile(input: { displayName: string; statusText: string; avatar: File | null }): Promise<User>;
   setStatus(status: Exclude<Status, "offline">): Promise<void>;
 
+  searchUsers(query: string): Promise<User[]>;
   getFriends(): Promise<User[]>;
   getFriendRequests(): Promise<FriendRequest[]>;
   sendFriendRequest(username: string): Promise<void>;

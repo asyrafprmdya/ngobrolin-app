@@ -149,6 +149,7 @@ export type ChatContextValue = {
   setStatus: (status: Exclude<Status, "offline">) => Promise<void>;
   refreshConversations: () => Promise<void>;
   refreshFriends: () => Promise<void>;
+  searchUsers: (query: string) => Promise<User[]>;
   sendFriendRequest: (username: string) => Promise<void>;
   respondFriendRequest: (requestId: string, accept: boolean) => Promise<void>;
   cancelFriendRequest: (requestId: string) => Promise<void>;
@@ -757,24 +758,41 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const sendFriendRequest = useCallback(async (username: string) => {
-    await chatService.sendFriendRequest(username);
+  const searchUsers = useCallback(async (query: string) => {
+    return chatService.searchUsers(query);
   }, []);
+
+  const sendFriendRequest = useCallback(
+    async (username: string) => {
+      await chatService.sendFriendRequest(username);
+      await silentRefreshPresence();
+    },
+    [silentRefreshPresence]
+  );
 
   const respondFriendRequest = useCallback(
     async (requestId: string, accept: boolean) => {
       await chatService.respondFriendRequest(requestId, accept);
+      await silentRefreshPresence();
     },
-    []
+    [silentRefreshPresence]
   );
 
-  const cancelFriendRequest = useCallback(async (requestId: string) => {
-    await chatService.cancelFriendRequest(requestId);
-  }, []);
+  const cancelFriendRequest = useCallback(
+    async (requestId: string) => {
+      await chatService.cancelFriendRequest(requestId);
+      await silentRefreshPresence();
+    },
+    [silentRefreshPresence]
+  );
 
-  const removeFriend = useCallback(async (userId: string) => {
-    await chatService.removeFriend(userId);
-  }, []);
+  const removeFriend = useCallback(
+    async (userId: string) => {
+      await chatService.removeFriend(userId);
+      await silentRefreshPresence();
+    },
+    [silentRefreshPresence]
+  );
 
   const openDm = useCallback(async (userId: string) => {
     const conv = await chatService.openDm(userId);
@@ -1202,6 +1220,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setStatus,
         refreshConversations,
         refreshFriends,
+        searchUsers,
         sendFriendRequest,
         respondFriendRequest,
         cancelFriendRequest,

@@ -298,6 +298,37 @@ app.patch("/profile/status", requireAuth, (req, res) => {
 });
 
 // --- Teman ---
+app.get("/users/search", requireAuth, (req, res) => {
+  const rawQuery = String(req.query.q || "")
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase();
+  if (!rawQuery) {
+    return res.json([]);
+  }
+
+  const scoreUser = (user) => {
+    const username = user.username.toLowerCase();
+    const displayName = user.displayName.toLowerCase();
+    if (username === rawQuery) return 0;
+    if (username.startsWith(rawQuery)) return 1;
+    if (username.includes(rawQuery)) return 2;
+    if (displayName.startsWith(rawQuery)) return 3;
+    if (displayName.includes(rawQuery)) return 4;
+    return -1;
+  };
+
+  const results = state.users
+    .filter((u) => u.id !== req.user.id)
+    .map((u) => ({ user: u, score: scoreUser(u) }))
+    .filter((entry) => entry.score >= 0)
+    .sort((a, b) => a.score - b.score || a.user.username.localeCompare(b.user.username))
+    .slice(0, 20)
+    .map((entry) => sanitizeUser(entry.user, req.user.id));
+
+  res.json(results);
+});
+
 app.get("/friends", requireAuth, (req, res) => {
   const ids = state.friendIdsByUser[req.user.id] || [];
   const friends = ids
